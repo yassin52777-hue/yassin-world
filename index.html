@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Yassin-Open World</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet" />
+    <!-- Three.js & GLTFLoader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Cairo', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #020617;
+            color: #f8fafc;
+            user-select: none;
+        }
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .neon-btn {
+            transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.15s ease;
+        }
+        .neon-btn:active {
+            transform: scale(0.95);
+        }
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.45);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Toast Notification -->
+    <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-[120] pointer-events-none opacity-0 transition-all duration-300">
+        <div id="toast-text" class="glass px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold text-sky-300 shadow-2xl border border-sky-400/40 whitespace-nowrap"></div>
+    </div>
+
+    <!-- Auth Overlay (Login / Register) -->
+    <div id="auth-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+        <div class="glass w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl border border-sky-500/30 space-y-5">
+            <div class="text-center space-y-1.5">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-400 text-slate-950 text-2xl font-black shadow-lg shadow-sky-500/30 mb-1">
+                    Y
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-l from-sky-400 to-cyan-200 bg-clip-text text-transparent">
+                    Yassin-Open World
+                </h1>
+                <p class="text-xs text-slate-400 font-semibold">سجّل دخولك أو أنشئ حساباً جديداً لدخول العالم المفتوح</p>
+            </div>
+
+            <form id="auth-form" class="space-y-4">
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-slate-700/80">
+                    <button id="auth-tab-login" type="button" onclick="setAuthMode('login')" class="py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 transition">
+                        تسجيل الدخول
+                    </button>
+                    <button id="auth-tab-register" type="button" onclick="setAuthMode('register')" class="py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition">
+                        إنشاء حساب
+                    </button>
+                </div>
+                <div id="auth-name-wrapper" class="hidden">
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">اسم اللاعب</label>
+                    <input id="player-name-input" type="text" placeholder="مثال: ياسين"
+                        class="w-full px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 focus:border-sky-400 focus:outline-none text-sm text-white" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">البريد الإلكتروني</label>
+                    <input id="auth-email-input" type="email" required placeholder="name@example.com"
+                        class="w-full px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 focus:border-sky-400 focus:outline-none text-sm text-white" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">كلمة المرور</label>
+                    <input id="auth-password-input" type="password" required placeholder="••••••••"
+                        class="w-full px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 focus:border-sky-400 focus:outline-none text-sm text-white" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">طريقة اللعب</label>
+                    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-slate-700/80">
+                        <button id="device-tab-pc" type="button" onclick="setControlDevice('pc')" class="py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 transition">
+                            💻 كمبيوتر
+                        </button>
+                        <button id="device-tab-mobile" type="button" onclick="setControlDevice('mobile')" class="py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition">
+                            📱 هاتف
+                        </button>
+                    </div>
+                </div>
+                <div id="auth-error-msg" class="hidden text-xs font-bold text-rose-400 bg-rose-950/50 border border-rose-500/30 rounded-xl px-3 py-2"></div>
+                <button id="auth-submit-btn" type="submit" class="neon-btn w-full py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-slate-950 font-black text-sm shadow-lg shadow-sky-500/25">
+                    تسجيل الدخول
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Top HUD -->
+    <div id="top-hud" class="hidden fixed top-3 inset-x-3 z-40 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- Right Group: Title, World Switch, Day/Night -->
+        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+            <div class="glass px-3 py-1.5 rounded-full flex items-center gap-2 text-xs font-black">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                <span class="text-sky-300">Yassin-Open World</span>
+                <span id="hud-player-name" class="text-slate-300 font-bold border-r border-slate-600 pr-2"></span>
+            </div>
+
+            <div class="glass p-1 rounded-full flex items-center gap-1 text-[11px] sm:text-xs font-extrabold">
+                <button id="btn-world-main" onclick="switchWorld('main')" class="neon-btn px-3 py-1 rounded-full bg-sky-500 text-slate-950">
+                    العالم الأساسي
+                </button>
+                <button id="btn-world-second" onclick="switchWorld('second')" class="neon-btn px-3 py-1 rounded-full text-slate-300 hover:text-white flex items-center gap-1">
+                    <span>العالم الثاني</span>
+                    <span id="second-world-lock-icon">🔒</span>
+                </button>
+            </div>
+
+            <button id="btn-day-night" onclick="toggleDayNight()" class="glass neon-btn px-3 py-1.5 rounded-full text-xs font-extrabold text-amber-300 hover:bg-slate-800/90">
+                ☀️ نهار
+            </button>
+        </div>
+
+        <!-- Left Group: Characters, Build, Admin Tools, Logout -->
+        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+            <button id="btn-camera-mode" onclick="toggleCameraMode()" class="glass neon-btn px-3 py-1.5 rounded-full text-xs font-extrabold text-sky-300 hover:bg-slate-800/90">
+                🎥 منظور ثالث
+            </button>
+
+            <button onclick="toggleCharactersPanel()" class="glass neon-btn px-3 py-1.5 rounded-full text-xs font-extrabold text-cyan-300 hover:bg-slate-800/90">
+                🧍 الشخصيات (<span id="char-count-badge">1</span>)
+            </button>
+
+            <button id="btn-build-mode" onclick="toggleBuildMode()" class="glass neon-btn px-3 py-1.5 rounded-full text-xs font-extrabold text-orange-300 hover:bg-slate-800/90">
+                🧱 وضع البناء: إيقاف
+            </button>
+
+            <button id="btn-admin-panel" onclick="toggleAdminPanel()" class="hidden neon-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow-lg shadow-amber-500/25">
+                👑 لوحة المدير
+            </button>
+
+            <button onclick="logoutSession()" class="glass neon-btn px-3 py-1.5 rounded-full text-xs font-extrabold text-rose-300 hover:bg-rose-950/60">
+                خروج
+            </button>
+        </div>
+    </div>
+
+    <!-- Characters Panel -->
+    <div id="characters-panel" class="hidden fixed top-16 left-3 z-50 w-72 max-h-[82vh] overflow-y-auto glass rounded-3xl p-4 shadow-2xl border border-cyan-500/30 space-y-3">
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-black text-cyan-300">🧍 الشخصيات وتخصيص الشكل</h2>
+            <button onclick="toggleCharactersPanel()" class="text-slate-400 hover:text-white text-lg font-black leading-none">&times;</button>
+        </div>
+
+        <div id="characters-list" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
+
+        <!-- Add Custom Character (GLB/GLTF) -->
+        <div class="border-t border-white/10 pt-2.5 space-y-2">
+            <div class="text-xs font-black text-slate-200">➕ إضافة شخصية جديدة (.glb / .gltf)</div>
+            <input id="new-char-name" type="text" placeholder="اسم الشخصية"
+                class="w-full px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 text-xs text-white focus:border-cyan-400 focus:outline-none" />
+            <label class="block w-full text-center neon-btn py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 text-[11px] font-bold text-cyan-200 cursor-pointer">
+                اختر ملف الشخصية (.glb / .gltf)
+                <input id="new-char-file" type="file" accept=".glb,.gltf" class="hidden" onchange="handleAddCharacterFile(event)" />
+            </label>
+        </div>
+
+        <!-- Draw or Upload Photo on Character Face -->
+        <div class="border-t border-white/10 pt-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+                <div class="text-xs font-black text-cyan-300">📏 حجم الشخصية</div>
+                <span id="char-scale-label" class="text-[11px] font-black text-sky-300">1.0x</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <input id="char-scale-slider" type="range" min="0.2" max="5" step="0.1" value="1"
+                    class="flex-1 accent-cyan-400 cursor-pointer" oninput="setCharacterScale(this.value)" />
+                <button type="button" onclick="setCharacterScale(1)" class="neon-btn px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200">
+                    إعادة
+                </button>
+            </div>
+        </div>
+
+        <!-- Draw or Upload Photo on Character Face -->
+        <div class="border-t border-white/10 pt-2.5 space-y-2">
+            <div class="text-xs font-black text-cyan-300">🎨 رسم على الشخصية أو رفع صورة على الوجه</div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <input id="char-draw-color" type="color" value="#38bdf8" class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer" />
+                <input id="char-brush-size" type="range" min="2" max="28" value="6" class="w-16 accent-cyan-400 cursor-pointer" title="حجم الفرشاة" />
+                <button type="button" onclick="clearCharacterPaint()" class="neon-btn px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">
+                    مسح الرسم
+                </button>
+                <label class="neon-btn px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 text-[11px] font-bold text-cyan-200 cursor-pointer">
+                    رفع صورة للوجه
+                    <input id="char-photo-input" type="file" accept="image/*" class="hidden" onchange="handleCharacterPhotoUpload(event)" />
+                </label>
+            </div>
+            <canvas id="char-paint-canvas" width="240" height="128" class="w-full h-28 rounded-xl bg-slate-950 border border-slate-700 touch-none cursor-crosshair"></canvas>
+        </div>
+    </div>
+
+    <!-- Admin Panel Modal -->
+    <div id="admin-modal" class="hidden fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-3xl p-5 sm:p-6 shadow-2xl border border-amber-400/40 space-y-5">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <div>
+                    <h2 class="text-xl font-black text-amber-300">👑 لوحة تحكم المدير (Yassin)</h2>
+                    <p class="text-[11px] text-slate-400 font-semibold">تحكم كامل في العالم، الحاجز، الاختراق، القفز، والأحجام</p>
+                </div>
+                <button onclick="toggleAdminPanel()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-lg">&times;</button>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3 text-center">
+                    <div class="text-[10px] text-slate-400 font-bold">العالم الحالي</div>
+                    <div id="admin-stat-world" class="text-sm font-black text-sky-300 mt-0.5">الأساسي</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3 text-center">
+                    <div class="text-[10px] text-slate-400 font-bold">حجم العالم</div>
+                    <div id="admin-stat-scale" class="text-sm font-black text-amber-300 mt-0.5">80</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3 text-center">
+                    <div class="text-[10px] text-slate-400 font-bold">اختراق الجدران</div>
+                    <div id="admin-stat-noclip" class="text-sm font-black text-fuchsia-300 mt-0.5">مغلق</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700/70 rounded-2xl p-3 text-center">
+                    <div class="text-[10px] text-slate-400 font-bold">العناصر المضافة</div>
+                    <div id="admin-stat-props" class="text-sm font-black text-emerald-300 mt-0.5">0</div>
+                </div>
+            </div>
+
+            <!-- Toggles Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button id="btn-admin-noclip" onclick="toggleAdminNoClip()" class="neon-btn p-3 rounded-2xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/35 text-xs font-black text-fuchsia-200">
+                    👻 اختراق الجدران: إيقاف
+                </button>
+                <button id="btn-admin-barrier" onclick="toggleWorldBarrier()" class="neon-btn p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-black text-emerald-200">
+                    🛡️ الحاجز: مفتوح
+                </button>
+                <button id="btn-admin-multijump" onclick="toggleAdminMultiJump()" class="neon-btn p-3 rounded-2xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/40 text-xs font-black text-sky-200">
+                    🦅 القفز المتعدد: مفعّل (بلا حد)
+                </button>
+                <button id="btn-admin-camera-mode" onclick="toggleCameraMode()" class="neon-btn p-3 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-black text-cyan-200">
+                    🎥 منظور الكاميرا: ثالث
+                </button>
+            </div>
+
+            <!-- World Scale & Spawn -->
+            <div class="bg-slate-900/70 border border-slate-700/70 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-black text-amber-200">🌍 حجم العالم المخصص / الأساسي (بدون حدود)</span>
+                    <div class="flex items-center gap-1.5">
+                        <input id="world-scale-input" type="number" min="1" step="10" value="80"
+                            class="w-24 px-2 py-1 rounded-lg bg-slate-950 border border-sky-400/50 text-xs font-black text-sky-300 text-center focus:outline-none"
+                            oninput="setWorldScale(this.value)" />
+                        <button onclick="setWorldScale(state.worldScale + 100)" class="neon-btn px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/35 text-[10px] font-black text-sky-200">+100</button>
+                        <button onclick="setWorldScale(state.worldScale * 2)" class="neon-btn px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/35 text-[10px] font-black text-amber-200">×2</button>
+                        <span id="world-scale-label" class="text-xs font-black text-sky-300 hidden">80</span>
+                    </div>
+                </div>
+                <input id="world-scale-slider" type="range" min="10" max="5000" step="1" value="80"
+                    class="w-full accent-amber-400 cursor-pointer" oninput="setWorldScale(this.value)" />
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <button onclick="setSpawnHere()" class="neon-btn px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-[11px] font-black text-sky-200">
+                        📌 تعيين مكاني كنقطة بداية
+                    </button>
+                    <button onclick="teleportToSpawn()" class="neon-btn px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">
+                        📍 الذهاب لنقطة البداية
+                    </button>
+                    <label class="neon-btn px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-[11px] font-black text-amber-200 cursor-pointer">
+                        ⬆️ رفع عالم مخصص (.glb / .gltf)
+                        <input id="custom-world-file" type="file" accept=".glb,.gltf" class="hidden" onchange="handleCustomWorldUpload(event)" />
+                    </label>
+                    <button onclick="clearCustomWorld()" class="neon-btn px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-[11px] font-bold text-rose-300">
+                        🗑️ حذف العالم المخصص
+                    </button>
+                </div>
+            </div>
+
+            <!-- Admin Speed & Character Scale (Unlimited) -->
+            <div class="bg-slate-900/70 border border-slate-700/70 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-black text-cyan-200">⚡ سرعة الشخصية (بدون حدود)</span>
+                    <div class="flex items-center gap-1.5">
+                        <input id="admin-speed-input" type="number" min="1" step="1" value="11"
+                            class="w-20 px-2 py-1 rounded-lg bg-slate-950 border border-cyan-400/50 text-xs font-black text-cyan-300 text-center focus:outline-none"
+                            oninput="setPlayerSpeed(this.value)" />
+                        <button onclick="setPlayerSpeed((state.playerSpeed || 11) + 10)" class="neon-btn px-2 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/35 text-[10px] font-black text-cyan-200">+10</button>
+                        <button onclick="setPlayerSpeed((state.playerSpeed || 11) * 2)" class="neon-btn px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/35 text-[10px] font-black text-amber-200">×2</button>
+                        <button onclick="setPlayerSpeed(11)" class="neon-btn px-2 py-1 rounded-lg bg-slate-800 text-[10px] font-bold text-slate-200">إعادة</button>
+                    </div>
+                </div>
+                <input id="admin-speed-slider" type="range" min="1" max="200" step="1" value="11"
+                    class="w-full accent-cyan-400 cursor-pointer" oninput="setPlayerSpeed(this.value)" />
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <span class="text-xs font-black text-sky-200">📏 حجم الشخصية (بدون حدود)</span>
+                    <div class="flex items-center gap-1.5">
+                        <input id="admin-char-scale-input" type="number" min="0.1" step="0.5" value="1"
+                            class="w-20 px-2 py-1 rounded-lg bg-slate-950 border border-sky-400/50 text-xs font-black text-sky-300 text-center focus:outline-none"
+                            oninput="setCharacterScale(this.value)" />
+                        <button onclick="setCharacterScale((state.characterScale || 1) + 1)" class="neon-btn px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/35 text-[10px] font-black text-sky-200">+1</button>
+                        <button onclick="setCharacterScale((state.characterScale || 1) * 2)" class="neon-btn px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/35 text-[10px] font-black text-amber-200">×2</button>
+                        <button onclick="setCharacterScale(1)" class="neon-btn px-2 py-1 rounded-lg bg-slate-800 text-[10px] font-bold text-slate-200">إعادة</button>
+                    </div>
+                </div>
+                <input id="admin-char-scale-slider" type="range" min="0.2" max="50" step="0.1" value="1"
+                    class="w-full accent-sky-400 cursor-pointer" oninput="setCharacterScale(this.value)" />
+            </div>
+
+            <!-- Weather, Fog & Sun Controls (Admin Only) -->
+            <div class="bg-slate-900/70 border border-slate-700/70 rounded-2xl p-4 space-y-3">
+                <div class="text-xs font-black text-sky-200">🌤️ الطقس والضبابية والشمس</div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-admin-fog" onclick="toggleAdminFog()" class="neon-btn p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-black text-slate-100">
+                        🌫️ الضبابية: مفعّلة
+                    </button>
+                    <button id="btn-admin-sun" onclick="toggleAdminSun()" class="neon-btn p-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-black text-amber-200">
+                        ☀️ الشمس: مفعّلة
+                    </button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btn-weather-clear" onclick="setWeather('clear')" class="neon-btn py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-black">
+                        صحو
+                    </button>
+                    <button id="btn-weather-rain" onclick="setWeather('rain')" class="neon-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+                        🌧️ مطر
+                    </button>
+                    <button id="btn-weather-snow" onclick="setWeather('snow')" class="neon-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+                        ❄️ جليد
+                    </button>
+                </div>
+            </div>
+
+            <!-- Second World Lock -->
+            <div class="bg-slate-900/70 border border-slate-700/70 rounded-2xl p-4 space-y-2">
+                <div class="text-xs font-black text-slate-200">🔐 قفل العالم الثاني</div>
+                <div class="flex flex-wrap gap-2">
+                    <input id="second-world-pass-input" type="text" placeholder="كلمة مرور العالم الثاني (افتراضي: 1234)"
+                        class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-amber-400 focus:outline-none" />
+                    <button onclick="saveSecondWorldPassword()" class="neon-btn px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black">
+                        حفظ القفل
+                    </button>
+                    <button onclick="unlockSecondWorldDirect()" class="neon-btn px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs font-bold">
+                        فتح مباشر
+                    </button>
+                </div>
+            </div>
+
+            <!-- Spawn Props -->
+            <div class="bg-slate-900/70 border border-slate-700/70 rounded-2xl p-4 space-y-2">
+                <div class="text-xs font-black text-slate-200">🏗️ إضافة عناصر ومجسمات أمام اللاعب</div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="spawnProp('cube')" class="neon-btn px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">مكعب بناء</button>
+                    <button onclick="spawnProp('wall')" class="neon-btn px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">جدار</button>
+                    <button onclick="spawnProp('bridge')" class="neon-btn px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">كوبري</button>
+                    <button onclick="clearAllProps()" class="neon-btn px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 text-xs font-bold">مسح جميع العناصر</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Second World Password Modal -->
+    <div id="second-world-modal" class="hidden fixed inset-0 z-[95] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="glass w-full max-w-sm rounded-3xl p-6 space-y-4 border border-sky-500/30">
+            <h3 class="text-lg font-black text-sky-300 text-center">🔒 العالم الثاني مقفل</h3>
+            <p class="text-xs text-slate-400 text-center">أدخل كلمة المرور للدخول إلى العالم الثاني</p>
+            <input id="enter-second-pass" type="password" placeholder="كلمة المرور"
+                class="w-full px-4 py-2.5 rounded-2xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-sky-400 focus:outline-none" />
+            <div class="flex gap-2">
+                <button onclick="submitSecondWorldPassword()" class="flex-1 neon-btn py-2.5 rounded-2xl bg-sky-500 text-slate-950 font-black text-xs">دخول</button>
+                <button onclick="closeSecondWorldModal()" class="flex-1 neon-btn py-2.5 rounded-2xl bg-slate-800 text-slate-200 font-bold text-xs">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Touch Controls (Mobile / Tablet) -->
+    <div id="mobile-controls" class="hidden fixed bottom-4 inset-x-4 z-40 flex items-end justify-between pointer-events-none">
+        <!-- D-Pad -->
+        <div class="grid grid-cols-3 gap-1.5 pointer-events-auto opacity-85">
+            <div></div>
+            <button data-dir="forward" class="touch-dir glass w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-black active:bg-sky-500/50">▲</button>
+            <div></div>
+            <button data-dir="left" class="touch-dir glass w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-black active:bg-sky-500/50">◀</button>
+            <button data-dir="backward" class="touch-dir glass w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-black active:bg-sky-500/50">▼</button>
+            <button data-dir="right" class="touch-dir glass w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-black active:bg-sky-500/50">▶</button>
+        </div>
+
+        <!-- Jump & Descend -->
+        <div class="flex flex-col gap-2 pointer-events-auto">
+            <button id="touch-jump-btn" class="glass neon-btn w-16 h-16 rounded-full border-2 border-sky-400/60 bg-sky-500/20 text-sky-200 font-black text-xs shadow-lg">
+                قفز ⤒
+            </button>
+            <button id="touch-down-btn" class="hidden glass neon-btn w-16 h-10 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-200 font-black text-[11px]">
+                نزول ⤓
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // Constants & Persistent State
+        // ============================================================
+        const ADMIN_EMAIL = 'yasynwayl527@gmail.com';
+        const ADMIN_PASS = 'tertgg123';
+
+        const STORAGE_KEY_USERS = 'yassin_open_world_users_v1';
+        const STORAGE_KEY_SESSION = 'yassin_open_world_session_v1';
+        const STORAGE_KEY_STATE = 'yassin_open_world_state_v1';
+
+        let authMode = 'login';
+
+        const state = {
+            loggedIn: false,
+            playerName: '',
+            playerEmail: '',
+            isAdmin: false,
+            controlDevice: 'pc', // 'pc' | 'mobile'
+            cameraMode: 'third', // 'third' | 'first'
+            currentWorld: 'main', // 'main' | 'second'
+            isNight: false,
+            buildMode: false,
+            barrierOpen: true,
+            adminNoClip: false,
+            adminMultiJump: true,
+            worldScale: 80,
+            characterScale: 1,
+            playerSpeed: 11,
+            fogEnabled: true,
+            sunEnabled: true,
+            weather: 'clear', // 'clear' | 'rain' | 'snow'
+            spawnPoint: { x: 0, y: 0, z: 0 },
+            secondWorldUnlocked: false,
+            secondWorldPassword: '1234',
+            yaw: 0,
+            pitch: 0.25,
+            playerPos: new THREE.Vector3(0, 0, 0),
+            velY: 0,
+            grounded: true,
+            characters: [
+                { id: 'default-steve', name: 'الشخصية الأساسية', color: '#0284c7', isDefault: true, customFile: false }
+            ],
+            activeCharacterId: 'default-steve',
+            propsData: []
+        };
+
+        // Load persisted state from localStorage
+        function loadSavedState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_STATE);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (typeof saved.worldScale === 'number') state.worldScale = saved.worldScale;
+                if (typeof saved.characterScale === 'number') state.characterScale = saved.characterScale;
+                if (typeof saved.playerSpeed === 'number') state.playerSpeed = saved.playerSpeed;
+                if (saved.controlDevice === 'pc' || saved.controlDevice === 'mobile') state.controlDevice = saved.controlDevice;
+                if (saved.cameraMode === 'third' || saved.cameraMode === 'first') state.cameraMode = saved.cameraMode;
+                if (saved.spawnPoint && typeof saved.spawnPoint.x === 'number') state.spawnPoint = saved.spawnPoint;
+                if (typeof saved.barrierOpen === 'boolean') state.barrierOpen = saved.barrierOpen;
+                if (typeof saved.secondWorldPassword === 'string') state.secondWorldPassword = saved.secondWorldPassword;
+                if (Array.isArray(saved.characters)) state.characters = saved.characters;
+                if (typeof saved.activeCharacterId === 'string') state.activeCharacterId = saved.activeCharacterId;
+                if (Array.isArray(saved.propsData)) state.propsData = saved.propsData;
+            } catch (_) {}
+        }
+
+        function saveStateToLocal() {
+            try {
+                localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify({
+                    worldScale: state.worldScale,
+                    characterScale: state.characterScale,
+                    playerSpeed: state.playerSpeed,
+                    controlDevice: state.controlDevice,
+                    cameraMode: state.cameraMode,
+                    spawnPoint: state.spawnPoint,
+                    barrierOpen: state.barrierOpen,
+                    secondWorldPassword: state.secondWorldPassword,
+                    characters: state.characters.filter(c => !c.customFile),
+                    activeCharacterId: state.activeCharacterId,
+                    propsData: state.propsData
+                }));
+            } catch (_) {}
+        }
+
+        // IndexedDB helper for saving custom .glb/.gltf world file
+        function openWorldDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open('YassinWorldDB', 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('files')) {
+                        db.createObjectStore('files');
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveCustomWorldToDB(arrayBuffer) {
+            try {
+                const db = await openWorldDB();
+                const tx = db.transaction('files', 'readwrite');
+                tx.objectStore('files').put(arrayBuffer, 'customWorld');
+            } catch (_) {}
+        }
+
+        async function loadCustomWorldFromDB() {
+            try {
+                const db = await openWorldDB();
+                return new Promise((resolve) => {
+                    const tx = db.transaction('files', 'readonly');
+                    const req = tx.objectStore('files').get('customWorld');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch (_) {
+                return null;
+            }
+        }
+
+        async function clearCustomWorldFromDB() {
+            try {
+                const db = await openWorldDB();
+                const tx = db.transaction('files', 'readwrite');
+                tx.objectStore('files').delete('customWorld');
+            } catch (_) {}
+        }
+
+        // Toast Helper
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const text = document.getElementById('toast-text');
+            if (!box || !text) return;
+            text.textContent = msg;
+            box.classList.remove('opacity-0');
+            box.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.remove('opacity-100');
+                box.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        // ============================================================
+        // Auth Logic (Login / Register + Auto Session Persistence)
+        // ============================================================
+        window.setControlDevice = function(device) {
+            state.controlDevice = device === 'mobile' ? 'mobile' : 'pc';
+            const pcTab = document.getElementById('device-tab-pc');
+            const mobTab = document.getElementById('device-tab-mobile');
+            if (pcTab && mobTab) {
+                if (state.controlDevice === 'mobile') {
+                    mobTab.className = 'py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 transition';
+                    pcTab.className = 'py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition';
+                } else {
+                    pcTab.className = 'py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 transition';
+                    mobTab.className = 'py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition';
+                }
+            }
+            const mobileControls = document.getElementById('mobile-controls');
+            if (mobileControls && state.loggedIn) {
+                if (state.controlDevice === 'mobile') mobileControls.classList.remove('hidden');
+                else mobileControls.classList.add('hidden');
+            }
+            saveStateToLocal();
+        };
+
+        window.setAuthMode = function(mode) {
+            authMode = mode;
+            const loginTab = document.getElementById('auth-tab-login');
+            const regTab = document.getElementById('auth-tab-register');
+            const nameWrap = document.getElementById('auth-name-wrapper');
+            const submitBtn = document.getElementById('auth-submit-btn');
+            const errEl = document.getElementById('auth-error-msg');
+            if (errEl) errEl.classList.add('hidden');
+
+            if (mode === 'register') {
+                regTab.className = 'py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 transition';
+                loginTab.className = 'py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition';
+                nameWrap.classList.remove('hidden');
+                submitBtn.textContent = 'إنشاء حساب والدخول';
+            } else {
+                loginTab.className = 'py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 transition';
+                regTab.className = 'py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition';
+                nameWrap.classList.add('hidden');
+                submitBtn.textContent = 'تسجيل الدخول';
+            }
+        };
+
+        function getSavedUsersMap() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_USERS);
+                return raw ? JSON.parse(raw) : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function saveUsersMap(map) {
+            try {
+                localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(map));
+            } catch (_) {}
+        }
+
+        function enterGameSession(name, email) {
+            state.loggedIn = true;
+            state.playerName = name.trim() || 'لاعب';
+            state.playerEmail = email.trim().toLowerCase();
+            state.isAdmin = (state.playerEmail === ADMIN_EMAIL.toLowerCase());
+
+            try {
+                localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify({
+                    name: state.playerName,
+                    email: state.playerEmail
+                }));
+            } catch (_) {}
+
+            document.getElementById('auth-overlay').classList.add('hidden');
+            document.getElementById('top-hud').classList.remove('hidden');
+            if (state.controlDevice === 'mobile') {
+                document.getElementById('mobile-controls').classList.remove('hidden');
+            } else {
+                document.getElementById('mobile-controls').classList.add('hidden');
+            }
+            document.getElementById('hud-player-name').textContent = state.isAdmin ? `👑 ${state.playerName}` : state.playerName;
+
+            if (state.isAdmin) {
+                document.getElementById('btn-admin-panel').classList.remove('hidden');
+                state.secondWorldUnlocked = true;
+                document.getElementById('second-world-lock-icon').textContent = '🔓';
+            } else {
+                document.getElementById('btn-admin-panel').classList.add('hidden');
+            }
+
+            updateAdminUI();
+            renderCharactersList();
+            showToast(`أهلاً بك يا ${state.playerName} في Yassin-Open World!`);
+        }
+
+        window.logoutSession = function() {
+            state.loggedIn = false;
+            try {
+                localStorage.removeItem(STORAGE_KEY_SESSION);
+            } catch (_) {}
+            document.getElementById('auth-overlay').classList.remove('hidden');
+            document.getElementById('top-hud').classList.add('hidden');
+            document.getElementById('mobile-controls').classList.add('hidden');
+            document.getElementById('admin-modal').classList.add('hidden');
+            document.getElementById('characters-panel').classList.add('hidden');
+        };
+
+        document.getElementById('auth-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nameVal = document.getElementById('player-name-input').value.trim();
+            const emailVal = document.getElementById('auth-email-input').value.trim().toLowerCase();
+            const passVal = document.getElementById('auth-password-input').value;
+            const errEl = document.getElementById('auth-error-msg');
+            const users = getSavedUsersMap();
+
+            if (emailVal === ADMIN_EMAIL.toLowerCase()) {
+                if (passVal !== ADMIN_PASS) {
+                    errEl.textContent = 'كلمة مرور المدير غير صحيحة.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                errEl.classList.add('hidden');
+                enterGameSession(nameVal || 'ياسين', emailVal);
+                return;
+            }
+
+            if (authMode === 'register') {
+                if (!nameVal) {
+                    errEl.textContent = 'يرجى كتابة اسم اللاعب لإنشاء الحساب.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                users[emailVal] = { name: nameVal, password: passVal };
+                saveUsersMap(users);
+                errEl.classList.add('hidden');
+                enterGameSession(nameVal, emailVal);
+            } else {
+                const existing = users[emailVal];
+                if (existing && existing.password !== passVal) {
+                    errEl.textContent = 'كلمة المرور غير صحيحة.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                errEl.classList.add('hidden');
+                enterGameSession(existing?.name || emailVal.split('@')[0] || 'لاعب', emailVal);
+            }
+        });
+
+        // ============================================================
+        // Three.js Scene Setup
+        // ============================================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x7dd3fc);
+        scene.fog = new THREE.FogExp2(0x7dd3fc, 0.0045);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
+        dirLight.position.set(45, 80, 35);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // Weather Particles (Rain / Snow)
+        let weatherPoints = null;
+        let weatherGeo = null;
+        const WEATHER_COUNT = 1200;
+
+        function buildWeatherParticles(type) {
+            if (weatherPoints) {
+                scene.remove(weatherPoints);
+                weatherGeo.dispose();
+                weatherPoints.material.dispose();
+                weatherPoints = null;
+            }
+            if (type === 'clear') return;
+
+            weatherGeo = new THREE.BufferGeometry();
+            const positions = new Float32Array(WEATHER_COUNT * 3);
+            for (let i = 0; i < WEATHER_COUNT; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 90;
+                positions[i * 3 + 1] = Math.random() * 45;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 90;
+            }
+            weatherGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: type === 'rain' ? 0x93c5fd : 0xffffff,
+                size: type === 'rain' ? 0.22 : 0.42,
+                transparent: true,
+                opacity: type === 'rain' ? 0.75 : 0.9
+            });
+            weatherPoints = new THREE.Points(weatherGeo, mat);
+            scene.add(weatherPoints);
+        }
+
+        function updateWeatherParticles(dt) {
+            if (!weatherPoints || !weatherGeo) return;
+            const posAttr = weatherGeo.getAttribute('position');
+            const speed = state.weather === 'rain' ? 32 : 5.5;
+            for (let i = 0; i < WEATHER_COUNT; i++) {
+                let y = posAttr.getY(i) - speed * dt;
+                if (y < 0) y = 45;
+                posAttr.setY(i, y);
+            }
+            posAttr.needsUpdate = true;
+            weatherPoints.position.set(state.playerPos.x, Math.max(0, state.playerPos.y - 4), state.playerPos.z);
+        }
+
+        function applyFogAndSun() {
+            const fogColor = state.isNight ? 0x0f172a : 0x7dd3fc;
+            if (state.fogEnabled) {
+                scene.fog = new THREE.FogExp2(fogColor, 0.0045);
+            } else {
+                scene.fog = null;
+            }
+            dirLight.visible = !!state.sunEnabled;
+            ambientLight.intensity = state.isNight ? 0.25 : (state.sunEnabled ? 0.65 : 0.42);
+            dirLight.intensity = state.isNight ? 0.35 : 0.9;
+
+            const btnFog = document.getElementById('btn-admin-fog');
+            const btnSun = document.getElementById('btn-admin-sun');
+            if (btnFog) btnFog.textContent = state.fogEnabled ? '🌫️ الضبابية: مفعّلة' : '🌫️ الضبابية: ملغاة (رؤية واضحة)';
+            if (btnSun) btnSun.textContent = state.sunEnabled ? '☀️ الشمس: مفعّلة' : '☀️ الشمس: مغلقة';
+        }
+
+        window.toggleAdminFog = function() {
+            if (!state.isAdmin) return;
+            state.fogEnabled = !state.fogEnabled;
+            applyFogAndSun();
+            showToast(state.fogEnabled ? 'تم تفعيل الضبابية.' : 'تم إلغاء الضبابية — الرؤية واضحة تماماً!');
+        };
+
+        window.toggleAdminSun = function() {
+            if (!state.isAdmin) return;
+            state.sunEnabled = !state.sunEnabled;
+            applyFogAndSun();
+            showToast(state.sunEnabled ? 'تم تشغيل الشمس.' : 'تم إيقاف الشمس.');
+        };
+
+        window.setWeather = function(type) {
+            if (!state.isAdmin) return;
+            state.weather = type;
+            buildWeatherParticles(type);
+            ['clear', 'rain', 'snow'].forEach((w) => {
+                const btn = document.getElementById('btn-weather-' + w);
+                if (!btn) return;
+                btn.className = (w === type)
+                    ? 'neon-btn py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-black'
+                    : 'neon-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold';
+            });
+            showToast(type === 'rain' ? 'بدأ هطول المطر 🌧️' : (type === 'snow' ? 'بدأ تساقط الجليد ❄️' : 'الطقس صحو الآن ☀️'));
+        };
+
+        window.setPlayerSpeed = function(val) {
+            const parsed = Number(val);
+            state.playerSpeed = (!Number.isNaN(parsed) && parsed > 0) ? parsed : 11;
+            const input = document.getElementById('admin-speed-input');
+            if (input && document.activeElement !== input) input.value = state.playerSpeed;
+            const slider = document.getElementById('admin-speed-slider');
+            if (slider && document.activeElement !== slider) slider.value = Math.min(Number(slider.max) || 200, state.playerSpeed);
+            saveStateToLocal();
+        };
+
+        // ============================================================
+        // World Groups, Ground, Barrier & Player Rig
+        // ============================================================
+        const worldGroup = new THREE.Group();
+        scene.add(worldGroup);
+
+        const groundGeo = new THREE.PlaneGeometry(400, 400);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+        const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+        groundMesh.rotation.x = -Math.PI / 2;
+        groundMesh.receiveShadow = true;
+        worldGroup.add(groundMesh);
+
+        const gridHelper = new THREE.GridHelper(400, 80, 0x38bdf8, 0x475569);
+        gridHelper.position.y = 0.02;
+        worldGroup.add(gridHelper);
+
+        const propsGroup = new THREE.Group();
+        scene.add(propsGroup);
+
+        const customWorldGroup = new THREE.Group();
+        scene.add(customWorldGroup);
+
+        const barrierGroup = new THREE.Group();
+        const barrierMat = new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            transparent: true,
+            opacity: 0.25,
+            side: THREE.DoubleSide
+        });
+        [
+            { pos: [0, 6, -50], rot: 0 },
+            { pos: [0, 6, 50], rot: 0 },
+            { pos: [-50, 6, 0], rot: Math.PI / 2 },
+            { pos: [50, 6, 0], rot: Math.PI / 2 }
+        ].forEach((b) => {
+            const wall = new THREE.Mesh(new THREE.PlaneGeometry(100, 12), barrierMat);
+            wall.position.set(b.pos[0], b.pos[1], b.pos[2]);
+            wall.rotation.y = b.rot;
+            barrierGroup.add(wall);
+        });
+        scene.add(barrierGroup);
+
+        function updateBarrierVisual() {
+            barrierGroup.visible = !state.barrierOpen;
+            const btn = document.getElementById('btn-admin-barrier');
+            if (btn) {
+                btn.textContent = state.barrierOpen ? '🛡️ الحاجز: مفتوح' : '🛡️ الحاجز: مغلق';
+            }
+        }
+
+        const playerRigGroup = new THREE.Group();
+        scene.add(playerRigGroup);
+
+        let headMesh = null;
+        let leftLegMesh = null;
+        let rightLegMesh = null;
+        let leftArmMesh = null;
+        let rightArmMesh = null;
+        let charPaintCtx = null;
+        let charPaintTexture = null;
+        let charFaceTexture = null;
+
+        function buildDefaultRig(shirtColor = '#0284c7') {
+            const rig = new THREE.Group();
+
+            const torso = new THREE.Mesh(
+                new THREE.BoxGeometry(1.0, 1.2, 0.55),
+                new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.6 })
+            );
+            torso.position.y = 1.4;
+            torso.castShadow = true;
+            rig.add(torso);
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+            headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), skinMat);
+            headMesh.position.y = 2.38;
+            headMesh.castShadow = true;
+            rig.add(headMesh);
+
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+            leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.9, 0.42), legMat);
+            leftLegMesh.position.set(-0.24, 0.45, 0);
+            leftLegMesh.castShadow = true;
+            rig.add(leftLegMesh);
+
+            rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.9, 0.42), legMat);
+            rightLegMesh.position.set(0.24, 0.45, 0);
+            rightLegMesh.castShadow = true;
+            rig.add(rightLegMesh);
+
+            const armMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.65 });
+            leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.32), armMat);
+            leftArmMesh.position.set(-0.7, 1.4, 0);
+            leftArmMesh.castShadow = true;
+            rig.add(leftArmMesh);
+
+            rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.32), armMat);
+            rightArmMesh.position.set(0.7, 1.4, 0);
+            rightArmMesh.castShadow = true;
+            rig.add(rightArmMesh);
+
+            return rig;
+        }
+
+        function setPlayerRig(rig) {
+            while (playerRigGroup.children.length > 0) {
+                playerRigGroup.remove(playerRigGroup.children[0]);
+            }
+            if (rig) {
+                playerRigGroup.add(rig);
+            }
+            const s = Math.max(0.2, state.characterScale || 1);
+            playerRigGroup.scale.setScalar(s);
+        }
+
+        window.setCharacterScale = function(val) {
+            const parsed = Number(val);
+            state.characterScale = (!Number.isNaN(parsed) && parsed > 0) ? parsed : 1;
+            const s = Math.max(0.2, state.characterScale);
+            playerRigGroup.scale.setScalar(s);
+
+            const label = document.getElementById('char-scale-label');
+            if (label) label.textContent = `${state.characterScale.toFixed(1)}x`;
+            const slider = document.getElementById('char-scale-slider');
+            if (slider && document.activeElement !== slider) slider.value = Math.min(Number(slider.max) || 5, state.characterScale);
+            const adminInput = document.getElementById('admin-char-scale-input');
+            if (adminInput && document.activeElement !== adminInput) adminInput.value = state.characterScale;
+            const adminSlider = document.getElementById('admin-char-scale-slider');
+            if (adminSlider && document.activeElement !== adminSlider) adminSlider.value = Math.min(Number(adminSlider.max) || 50, state.characterScale);
+
+            saveStateToLocal();
+        };
+
+        window.spawnProp = function(type = 'cube') {
+            const dist = 6;
+            const data = {
+                type,
+                x: Number((state.playerPos.x + Math.sin(state.yaw) * dist).toFixed(2)),
+                y: type === 'bridge' ? 0.4 : (type === 'wall' ? 2.5 : 1.5),
+                z: Number((state.playerPos.z + Math.cos(state.yaw) * dist).toFixed(2)),
+                color: type === 'wall' ? 0x64748b : (type === 'bridge' ? 0x0ea5e9 : 0xf59e0b)
+            };
+            state.propsData.push(data);
+            createPropMesh(data);
+            saveStateToLocal();
+            updateAdminUI();
+            showToast(type === 'wall' ? 'تمت إضافة جدار.' : (type === 'bridge' ? 'تمت إضافة كوبري.' : 'تمت إضافة مكعب بناء.'));
+        };
+
+        setPlayerRig(buildDefaultRig('#0284c7'));
+
+        function initCharacterPaintTool() {
+            const pCanvas = document.getElementById('char-paint-canvas');
+            if (!pCanvas) return;
+            charPaintCtx = pCanvas.getContext('2d');
+            charPaintCtx.fillStyle = '#0284c7';
+            charPaintCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
+
+            charPaintTexture = new THREE.CanvasTexture(pCanvas);
+            charPaintTexture.needsUpdate = true;
+
+            let drawing = false;
+            const getPos = (e) => {
+                const rect = pCanvas.getBoundingClientRect();
+                const clientX = e.touches?.[0]?.clientX ?? e.clientX;
+                const clientY = e.touches?.[0]?.clientY ?? e.clientY;
+                return {
+                    x: ((clientX - rect.left) / rect.width) * pCanvas.width,
+                    y: ((clientY - rect.top) / rect.height) * pCanvas.height
+                };
+            };
+
+            const startDraw = (e) => {
+                drawing = true;
+                const pt = getPos(e);
+                charPaintCtx.beginPath();
+                charPaintCtx.moveTo(pt.x, pt.y);
+            };
+            const moveDraw = (e) => {
+                if (!drawing) return;
+                const pt = getPos(e);
+                const color = document.getElementById('char-draw-color')?.value || '#38bdf8';
+                const brushSize = Number(document.getElementById('char-brush-size')?.value || 6);
+                charPaintCtx.strokeStyle = color;
+                charPaintCtx.lineWidth = brushSize;
+                charPaintCtx.lineCap = 'round';
+                charPaintCtx.lineTo(pt.x, pt.y);
+                charPaintCtx.stroke();
+                charPaintCtx.beginPath();
+                charPaintCtx.moveTo(pt.x, pt.y);
+                if (charPaintTexture) charPaintTexture.needsUpdate = true;
+                applyPaintTextureToCharacter();
+            };
+            const endDraw = () => {
+                drawing = false;
+                charPaintCtx.beginPath();
+            };
+
+            pCanvas.addEventListener('mousedown', startDraw);
+            pCanvas.addEventListener('mousemove', moveDraw);
+            window.addEventListener('mouseup', endDraw);
+            pCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDraw(e); }, { passive: false });
+            pCanvas.addEventListener('touchmove', (e) => { e.preventDefault(); moveDraw(e); }, { passive: false });
+            window.addEventListener('touchend', endDraw);
+        }
+
+        function applyFaceTextureToHead() {
+            if (!headMesh || !charFaceTexture) return;
+            charFaceTexture.needsUpdate = true;
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+            const faceMat = new THREE.MeshStandardMaterial({ map: charFaceTexture, roughness: 0.45 });
+            headMesh.material = [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat];
+        }
+
+        function applyPaintTextureToCharacter() {
+            if (!charPaintTexture || !playerRigGroup) return;
+            charPaintTexture.needsUpdate = true;
+            // تطبيق الرسم على الجذع (القميص) فقط حتى لا يتلون الجسم بالكامل بلون واحد عشوائي
+            const torsoMesh = playerRigGroup.children[0]?.children?.[0];
+            if (torsoMesh && torsoMesh.isMesh && torsoMesh !== headMesh) {
+                if (!torsoMesh.material.map || torsoMesh.material.map !== charPaintTexture) {
+                    torsoMesh.material = torsoMesh.material.clone();
+                    torsoMesh.material.map = charPaintTexture;
+                    torsoMesh.material.color.setHex(0xffffff);
+                    torsoMesh.material.needsUpdate = true;
+                }
+            }
+            if (charFaceTexture) {
+                applyFaceTextureToHead();
+            }
+        }
+
+        window.clearCharacterPaint = function() {
+            const pCanvas = document.getElementById('char-paint-canvas');
+            if (!pCanvas || !charPaintCtx) return;
+            const activeChar = state.characters.find((c) => c.id === state.activeCharacterId);
+            charPaintCtx.fillStyle = activeChar?.color || '#0284c7';
+            charPaintCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
+            applyPaintTextureToCharacter();
+        };
+
+        window.handleCharacterPhotoUpload = function(e) {
+            const file = e.target?.files?.[0];
+            const pCanvas = document.getElementById('char-paint-canvas');
+            if (!file || !pCanvas || !charPaintCtx) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    charPaintCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+                    charPaintCtx.drawImage(img, 0, 0, pCanvas.width, pCanvas.height);
+                    const faceCanvas = document.createElement('canvas');
+                    faceCanvas.width = 256;
+                    faceCanvas.height = 256;
+                    const fCtx = faceCanvas.getContext('2d');
+                    fCtx.drawImage(img, 0, 0, 256, 256);
+                    charFaceTexture = new THREE.CanvasTexture(faceCanvas);
+                    charFaceTexture.needsUpdate = true;
+                    applyFaceTextureToHead();
+                    applyPaintTextureToCharacter();
+                    showToast('تم وضع صورتك على وجه الشخصية!');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        };
+
+        // Custom Character List & GLTF Loader
+        const customCharModels = {};
+        function renderCharactersList() {
+            const list = document.getElementById('characters-list');
+            const badge = document.getElementById('char-count-badge');
+            if (badge) badge.textContent = state.characters.length;
+            if (!list) return;
+            list.innerHTML = '';
+
+            state.characters.forEach((ch) => {
+                const isActive = ch.id === state.activeCharacterId;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between gap-2 p-2 rounded-xl border text-xs ${
+                    isActive ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-100' : 'bg-slate-900/70 border-slate-700/70 text-slate-200'
+                }`;
+                row.innerHTML = `
+                    <span class="font-bold truncate">${ch.name}</span>
+                    <div class="flex items-center gap-1">
+                        <button onclick="selectCharacter('${ch.id}')" class="px-2 py-1 rounded-lg text-[10px] font-black ${
+                            isActive ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 hover:bg-slate-700'
+                        }">${isActive ? 'نشط' : 'اختيار'}</button>
+                        <button onclick="deleteCharacter('${ch.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-500/20 hover:bg-rose-500/35 text-rose-300">حذف</button>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        window.selectCharacter = function(id) {
+            state.activeCharacterId = id;
+            const ch = state.characters.find((c) => c.id === id);
+            if (!ch) return;
+            if (ch.customFile && customCharModels[id]) {
+                setPlayerRig(customCharModels[id].clone());
+            } else {
+                setPlayerRig(buildDefaultRig(ch.color || '#0284c7'));
+            }
+            saveStateToLocal();
+            renderCharactersList();
+            showToast(`تم اختيار الشخصية: ${ch.name}`);
+        };
+
+        window.deleteCharacter = function(id) {
+            state.characters = state.characters.filter((c) => c.id !== id);
+            delete customCharModels[id];
+            if (state.activeCharacterId === id) {
+                if (state.characters.length > 0) {
+                    window.selectCharacter(state.characters[0].id);
+                } else {
+                    setPlayerRig(new THREE.Group());
+                }
+            }
+            saveStateToLocal();
+            renderCharactersList();
+            showToast('تم حذف الشخصية.');
+        };
+
+        window.handleAddCharacterFile = function(e) {
+            const file = e.target?.files?.[0];
+            if (!file) return;
+            const nameInput = document.getElementById('new-char-name');
+            const charName = nameInput?.value.trim() || file.name.replace(/\.(glb|gltf)$/i, '');
+            const url = URL.createObjectURL(file);
+            const loader = new THREE.GLTFLoader();
+            loader.load(url, (gltf) => {
+                const id = 'char-' + Date.now();
+                const model = gltf.scene;
+                model.traverse((c) => {
+                    if (c.isMesh) {
+                        c.castShadow = true;
+                        c.receiveShadow = true;
+                    }
+                });
+                const box = new THREE.Box3().setFromObject(model);
+                const size = new THREE.Vector3();
+                const center = new THREE.Vector3();
+                box.getSize(size);
+                box.getCenter(center);
+                const scale = size.y > 0 ? (2.6 / size.y) : 1;
+                model.scale.setScalar(scale);
+                // تثبيت مركز الشخصية المرفوعة على الأرض (y = 0) لكي تعمل الكاميرا والحركة بشكل سليم
+                model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+                const wrapper = new THREE.Group();
+                wrapper.add(model);
+                customCharModels[id] = wrapper;
+                state.characters.push({ id, name: charName, color: '#38bdf8', customFile: true });
+                if (nameInput) nameInput.value = '';
+                window.selectCharacter(id);
+                showToast(`تمت إضافة الشخصية: ${charName}`);
+            }, undefined, () => {
+                showToast('تعذر تحميل ملف الشخصية (.glb / .gltf)');
+            });
+            e.target.value = '';
+        };
+
+        // ============================================================
+        // Custom World & Props
+        // ============================================================
+        let customWorldRoot = null;
+
+        function applyWorldScaleToScene() {
+            const factor = (state.worldScale || 80) / 80;
+            if (customWorldRoot) {
+                customWorldRoot.scale.setScalar(factor);
+            }
+            const label = document.getElementById('world-scale-label');
+            if (label) label.textContent = state.worldScale;
+            const input = document.getElementById('world-scale-input');
+            if (input && document.activeElement !== input) input.value = state.worldScale;
+            const slider = document.getElementById('world-scale-slider');
+            if (slider) {
+                slider.value = Math.min(Number(slider.max) || 5000, state.worldScale);
+            }
+            const stat = document.getElementById('admin-stat-scale');
+            if (stat) stat.textContent = state.worldScale;
+        }
+
+        function loadCustomWorldBuffer(arrayBuffer) {
+            const loader = new THREE.GLTFLoader();
+            loader.parse(arrayBuffer, '', (gltf) => {
+                while (customWorldGroup.children.length > 0) {
+                    customWorldGroup.remove(customWorldGroup.children[0]);
+                }
+                customWorldRoot = gltf.scene;
+                customWorldRoot.traverse((child) => {
+                    if (child.isMesh) {
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                    }
+                });
+                customWorldGroup.add(customWorldRoot);
+                // إخفاء العالم القديم تماماً حتى لا يظهر فوق العالم المخصص
+                worldGroup.visible = false;
+                applyWorldScaleToScene();
+                window.teleportToSpawn();
+                showToast('تم تحميل العالم المخصص وإخفاء العالم القديم!');
+            }, () => {
+                showToast('تعذر قراءة ملف العالم المخصص.');
+            });
+        }
+
+        window.handleCustomWorldUpload = function(e) {
+            const file = e.target?.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                const buffer = ev.target.result;
+                await saveCustomWorldToDB(buffer);
+                loadCustomWorldBuffer(buffer);
+            };
+            reader.readAsArrayBuffer(file);
+            e.target.value = '';
+        };
+
+        window.clearCustomWorld = async function() {
+            while (customWorldGroup.children.length > 0) {
+                customWorldGroup.remove(customWorldGroup.children[0]);
+            }
+            customWorldRoot = null;
+            // إعادة إظهار العالم القديم عند حذف العالم المخصص
+            worldGroup.visible = true;
+            await clearCustomWorldFromDB();
+            showToast('تم حذف العالم المخصص وإعادة العالم الأساسي.');
+        };
+
+        function createPropMesh(data) {
+            let geo;
+            if (data.type === 'wall') geo = new THREE.BoxGeometry(8, 5, 1);
+            else if (data.type === 'bridge') geo = new THREE.BoxGeometry(6, 0.8, 16);
+            else geo = new THREE.BoxGeometry(3, 3, 3);
+            const mat = new THREE.MeshStandardMaterial({ color: data.color || 0xf59e0b, roughness: 0.7 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(data.x, data.y, data.z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            propsGroup.add(mesh);
+        }
+
+        function rebuildPropsFromState() {
+            while (propsGroup.children.length > 0) {
+                propsGroup.remove(propsGroup.children[0]);
+            }
+            if (Array.isArray(state.propsData)) {
+                state.propsData.forEach((data) => createPropMesh(data));
+            }
+        }
+
+        window.setSpawnHere = function() {
+            state.spawnPoint = {
+                x: Number(state.playerPos.x.toFixed(2)),
+                y: Number(state.playerPos.y.toFixed(2)),
+                z: Number(state.playerPos.z.toFixed(2))
+            };
+            saveStateToLocal();
+            showToast(`تم حفظ نقطة البداية (${state.spawnPoint.x}, ${state.spawnPoint.y}, ${state.spawnPoint.z})`);
+        };
+
+        window.teleportToSpawn = function() {
+            state.playerPos.set(state.spawnPoint.x || 0, state.spawnPoint.y || 0, state.spawnPoint.z || 0);
+            state.velY = 0;
+            showToast('تم الانتقال إلى نقطة البداية.');
+        };
+
+        window.teleportToCenter = function() {
+            window.teleportToSpawn();
+        };
+
+        window.clearAllProps = function() {
+            state.propsData = [];
+            rebuildPropsFromState();
+            saveStateToLocal();
+            showToast('تم مسح جميع العناصر.');
+        };
+
+        // ============================================================
+        // HUD / Admin Actions
+        // ============================================================
+        function updateAdminUI() {
+            const statWorld = document.getElementById('admin-stat-world');
+            const statNoclip = document.getElementById('admin-stat-noclip');
+            const statProps = document.getElementById('admin-stat-props');
+            const btnNoClip = document.getElementById('btn-admin-noclip');
+            const btnCamTop = document.getElementById('btn-camera-mode');
+            const btnCamAdmin = document.getElementById('btn-admin-camera-mode');
+            const btnTouchDown = document.getElementById('touch-down-btn');
+
+            if (statWorld) statWorld.textContent = state.currentWorld === 'main' ? 'الأساسي' : 'الثاني';
+            if (statNoclip) statNoclip.textContent = state.adminNoClip ? 'مفعّل' : 'مغلق';
+            if (statProps) statProps.textContent = state.propsData.length;
+            if (btnNoClip) btnNoClip.textContent = state.adminNoClip ? '👻 اختراق الجدران: مفعّل' : '👻 اختراق الجدران: إيقاف';
+            if (btnCamTop) btnCamTop.textContent = state.cameraMode === 'first' ? '👁️ منظور أول' : '🎥 منظور ثالث';
+            if (btnCamAdmin) btnCamAdmin.textContent = state.cameraMode === 'first' ? '👁️ منظور الكاميرا: أول' : '🎥 منظور الكاميرا: ثالث';
+            if (btnTouchDown) {
+                if (state.adminNoClip && state.controlDevice === 'mobile') btnTouchDown.classList.remove('hidden');
+                else btnTouchDown.classList.add('hidden');
+            }
+            updateBarrierVisual();
+        }
+
+        window.toggleCameraMode = function() {
+            state.cameraMode = state.cameraMode === 'third' ? 'first' : 'third';
+            playerRigGroup.visible = (state.cameraMode !== 'first');
+            saveStateToLocal();
+            updateAdminUI();
+            showToast(state.cameraMode === 'first' ? 'تم التبديل إلى منظور الشخص الأول.' : 'تم التبديل إلى منظور الشخص الثالث.');
+        };
+
+        window.toggleCharactersPanel = function() {
+            document.getElementById('characters-panel').classList.toggle('hidden');
+        };
+
+        window.toggleAdminPanel = function() {
+            const modal = document.getElementById('admin-modal');
+            if (!modal) return;
+            modal.classList.toggle('hidden');
+            if (!modal.classList.contains('hidden')) {
+                updateAdminUI();
+            }
+        };
+
+        window.toggleDayNight = function() {
+            state.isNight = !state.isNight;
+            const btn = document.getElementById('btn-day-night');
+            if (state.isNight) {
+                scene.background.setHex(0x0f172a);
+                btn.textContent = '🌙 ليل';
+            } else {
+                scene.background.setHex(0x7dd3fc);
+                btn.textContent = '☀️ نهار';
+            }
+            applyFogAndSun();
+        };
+
+        window.toggleBuildMode = function() {
+            state.buildMode = !state.buildMode;
+            const btn = document.getElementById('btn-build-mode');
+            btn.textContent = state.buildMode ? '🧱 وضع البناء: تشغيل' : '🧱 وضع البناء: إيقاف';
+            if (state.buildMode) window.spawnProp('cube');
+        };
+
+        window.toggleAdminNoClip = function() {
+            if (!state.isAdmin) return;
+            state.adminNoClip = !state.adminNoClip;
+            state.velY = 0;
+            updateAdminUI();
+            showToast(state.adminNoClip ? 'تم تفعيل اختراق الجدران (NoClip)' : 'تم إغلاق اختراق الجدران وعاد التصادم.');
+        };
+
+        window.toggleWorldBarrier = function() {
+            if (!state.isAdmin) return;
+            state.barrierOpen = !state.barrierOpen;
+            saveStateToLocal();
+            updateBarrierVisual();
+            showToast(state.barrierOpen ? 'تم فتح الحاجز.' : 'تم إغلاق الحاجز.');
+        };
+
+        window.toggleAdminMultiJump = function() {
+            if (!state.isAdmin) return;
+            state.adminMultiJump = !state.adminMultiJump;
+            const btn = document.getElementById('btn-admin-multijump');
+            if (btn) {
+                btn.textContent = state.adminMultiJump ? '🦅 القفز المتعدد: مفعّل (بلا حد)' : '🦅 القفز المتعدد: إيقاف';
+            }
+        };
+
+        window.setWorldScale = function(val) {
+            const parsed = Number(val);
+            state.worldScale = (!Number.isNaN(parsed) && parsed > 0) ? parsed : 80;
+            applyWorldScaleToScene();
+            saveStateToLocal();
+        };
+
+        window.teleportToCenter = function() {
+            state.playerPos.set(0, 0, 0);
+            state.velY = 0;
+            showToast('تم الانتقال إلى وسط المدينة (0, 0, 0).');
+        };
+
+        window.switchWorld = function(target) {
+            if (target === 'second' && !state.secondWorldUnlocked && !state.isAdmin) {
+                document.getElementById('second-world-modal').classList.remove('hidden');
+                return;
+            }
+            state.currentWorld = target;
+            const mainBtn = document.getElementById('btn-world-main');
+            const secBtn = document.getElementById('btn-world-second');
+            if (target === 'main') {
+                mainBtn.className = 'neon-btn px-3 py-1 rounded-full bg-sky-500 text-slate-950';
+                secBtn.className = 'neon-btn px-3 py-1 rounded-full text-slate-300 hover:text-white flex items-center gap-1';
+                groundMat.color.setHex(0x334155);
+            } else {
+                secBtn.className = 'neon-btn px-3 py-1 rounded-full bg-sky-500 text-slate-950 flex items-center gap-1';
+                mainBtn.className = 'neon-btn px-3 py-1 rounded-full text-slate-300 hover:text-white';
+                groundMat.color.setHex(0x1e1b4b);
+            }
+            window.teleportToCenter();
+            updateAdminUI();
+        };
+
+        window.saveSecondWorldPassword = function() {
+            const val = document.getElementById('second-world-pass-input').value.trim();
+            if (!val) return;
+            state.secondWorldPassword = val;
+            saveStateToLocal();
+            showToast('تم حفظ كلمة مرور العالم الثاني.');
+        };
+
+        window.unlockSecondWorldDirect = function() {
+            state.secondWorldUnlocked = true;
+            document.getElementById('second-world-lock-icon').textContent = '🔓';
+            showToast('تم فتح العالم الثاني.');
+        };
+
+        window.submitSecondWorldPassword = function() {
+            const val = document.getElementById('enter-second-pass').value;
+            if (val === state.secondWorldPassword) {
+                state.secondWorldUnlocked = true;
+                document.getElementById('second-world-lock-icon').textContent = '🔓';
+                closeSecondWorldModal();
+                window.switchWorld('second');
+            } else {
+                showToast('كلمة المرور غير صحيحة!');
+            }
+        };
+
+        window.closeSecondWorldModal = function() {
+            document.getElementById('second-world-modal').classList.add('hidden');
+        };
+
+        // ============================================================
+        // Controls & Movement (Fixed Left/Right & Forward/Back)
+        // ============================================================
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+            keys[e.code] = true;
+            if (e.code === 'Space' && state.loggedIn) {
+                triggerJump();
+            }
+            if (e.code === 'KeyV' && state.loggedIn) {
+                window.toggleCameraMode();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        function triggerJump() {
+            if (state.adminNoClip) {
+                state.playerPos.y += 1.2;
+                return;
+            }
+            // Unlimited multi-jump for admin when enabled
+            if (state.grounded || (state.isAdmin && state.adminMultiJump)) {
+                state.velY = 12;
+                state.grounded = false;
+            }
+        }
+
+        // Touch D-Pad
+        const touchState = { forward: false, backward: false, left: false, right: false, down: false };
+        document.querySelectorAll('.touch-dir').forEach((btn) => {
+            const dir = btn.dataset.dir;
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); touchState[dir] = true; }, { passive: false });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); touchState[dir] = false; }, { passive: false });
+            btn.addEventListener('mousedown', () => { touchState[dir] = true; });
+            btn.addEventListener('mouseup', () => { touchState[dir] = false; });
+        });
+        document.getElementById('touch-jump-btn').addEventListener('touchstart', (e) => { e.preventDefault(); triggerJump(); }, { passive: false });
+        document.getElementById('touch-jump-btn').addEventListener('click', () => triggerJump());
+        document.getElementById('touch-down-btn').addEventListener('touchstart', (e) => { e.preventDefault(); touchState.down = true; }, { passive: false });
+        document.getElementById('touch-down-btn').addEventListener('touchend', (e) => { e.preventDefault(); touchState.down = false; }, { passive: false });
+
+        // Camera drag rotation
+        let isDragging = false;
+        let lastX = 0;
+        let lastY = 0;
+        canvas.addEventListener('mousedown', (e) => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging || !state.loggedIn) return;
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            state.yaw -= dx * 0.006;
+            state.pitch = Math.max(-0.2, Math.min(1.15, state.pitch + dy * 0.005));
+        });
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                isDragging = true;
+                lastX = e.touches[0].clientX;
+                lastY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+        canvas.addEventListener('touchend', () => { isDragging = false; });
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isDragging || e.touches.length !== 1 || !state.loggedIn) return;
+            const dx = e.touches[0].clientX - lastX;
+            const dy = e.touches[0].clientY - lastY;
+            lastX = e.touches[0].clientX;
+            lastY = e.touches[0].clientY;
+            state.yaw -= dx * 0.006;
+            state.pitch = Math.max(-0.2, Math.min(1.15, state.pitch + dy * 0.005));
+        }, { passive: true });
+
+        // Raycaster for physical collision when NoClip is OFF
+        const raycaster = new THREE.Raycaster();
+        let walkTime = 0;
+
+        function updateCameraAndPlayer(dt) {
+            if (state.loggedIn) {
+                let moveForward = 0;
+                let moveRight = 0;
+
+                if (keys['KeyW'] || keys['ArrowUp'] || touchState.forward) moveForward += 1;
+                if (keys['KeyS'] || keys['ArrowDown'] || touchState.backward) moveForward -= 1;
+                if (keys['KeyD'] || keys['ArrowRight'] || touchState.right) moveRight += 1;
+                if (keys['KeyA'] || keys['ArrowLeft'] || touchState.left) moveRight -= 1;
+                const baseSpeed = state.playerSpeed || 11;
+                const speed = state.adminNoClip ? Math.max(18, baseSpeed) : baseSpeed;
+                const forwardX = Math.sin(state.yaw);
+                const forwardZ = Math.cos(state.yaw);
+                const rightX = -Math.cos(state.yaw);
+                const rightZ = Math.sin(state.yaw);
+
+                const vx = (forwardX * moveForward + rightX * moveRight) * speed;
+                const vz = (forwardZ * moveForward + rightZ * moveRight) * speed;
+
+                let nextX = state.playerPos.x + vx * dt;
+                let nextZ = state.playerPos.z + vz * dt;
+
+                // Physical collision when NoClip is OFF
+                if (!state.adminNoClip) {
+                    if (!state.barrierOpen) {
+                        nextX = Math.max(-49, Math.min(49, nextX));
+                        nextZ = Math.max(-49, Math.min(49, nextZ));
+                    }
+
+                    const moveVec = new THREE.Vector3(vx, 0, vz);
+                    if (moveVec.lengthSq() > 0.001) {
+                        moveVec.normalize();
+                        const origin = new THREE.Vector3(state.playerPos.x, state.playerPos.y + 1.1, state.playerPos.z);
+                        raycaster.set(origin, moveVec);
+                        const collidables = [...propsGroup.children, ...customWorldGroup.children];
+                        const hits = raycaster.intersectObjects(collidables, true);
+                        if (hits.length > 0 && hits[0].distance < 1.1) {
+                            nextX = state.playerPos.x;
+                            nextZ = state.playerPos.z;
+                        }
+                    }
+
+                    state.velY -= 28 * dt;
+                    state.playerPos.y += state.velY * dt;
+
+                    let groundY = 0;
+                    const downOrigin = new THREE.Vector3(nextX, state.playerPos.y + 2.5, nextZ);
+                    raycaster.set(downOrigin, new THREE.Vector3(0, -1, 0));
+                    const groundHits = raycaster.intersectObjects([...propsGroup.children, ...customWorldGroup.children], true);
+                    if (groundHits.length > 0 && groundHits[0].point.y <= state.playerPos.y + 1.2) {
+                        groundY = Math.max(0, groundHits[0].point.y);
+                    }
+
+                    if (state.playerPos.y <= groundY) {
+                        state.playerPos.y = groundY;
+                        state.velY = 0;
+                        state.grounded = true;
+                    }
+                } else {
+                    // NoClip Vertical Movement
+                    if (keys['Space'] || keys['KeyE']) state.playerPos.y += 14 * dt;
+                    if (keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyQ'] || keys['KeyC'] || touchState.down) {
+                        state.playerPos.y -= 14 * dt;
+                    }
+                }
+
+                state.playerPos.x = nextX;
+                state.playerPos.z = nextZ;
+
+                // Simple walk animation
+                if (moveForward !== 0 || moveRight !== 0) {
+                    walkTime += dt * 10;
+                    const angle = Math.sin(walkTime) * 0.45;
+                    if (leftLegMesh && rightLegMesh) {
+                        leftLegMesh.rotation.x = angle;
+                        rightLegMesh.rotation.x = -angle;
+                    }
+                    if (leftArmMesh && rightArmMesh) {
+                        leftArmMesh.rotation.x = -angle * 0.7;
+                        rightArmMesh.rotation.x = angle * 0.7;
+                    }
+                } else {
+                    if (leftLegMesh && rightLegMesh) {
+                        leftLegMesh.rotation.x = 0;
+                        rightLegMesh.rotation.x = 0;
+                    }
+                    if (leftArmMesh && rightArmMesh) {
+                        leftArmMesh.rotation.x = 0;
+                        rightArmMesh.rotation.x = 0;
+                    }
+                }
+            }
+
+            playerRigGroup.position.copy(state.playerPos);
+            playerRigGroup.rotation.y = state.yaw;
+            playerRigGroup.visible = (state.cameraMode !== 'first');
+
+            // Camera adapts automatically to characterScale (so it never stays underneath)
+            const s = Math.max(0.2, state.characterScale || 1);
+            if (state.cameraMode === 'first') {
+                const eyeHeight = 2.25 * s;
+                const eyePos = new THREE.Vector3(state.playerPos.x, state.playerPos.y + eyeHeight, state.playerPos.z);
+                camera.position.copy(eyePos);
+                const lookDist = 10;
+                const lookX = eyePos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * lookDist;
+                const lookY = eyePos.y - Math.sin(state.pitch) * lookDist;
+                const lookZ = eyePos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * lookDist;
+                camera.lookAt(lookX, lookY, lookZ);
+            } else {
+                const camDist = 9 * Math.max(0.6, s);
+                const camX = state.playerPos.x - Math.sin(state.yaw) * camDist * Math.cos(state.pitch);
+                const camZ = state.playerPos.z - Math.cos(state.yaw) * camDist * Math.cos(state.pitch);
+                const camY = state.playerPos.y + (2.6 * s) + Math.sin(state.pitch) * camDist;
+                camera.position.set(camX, camY, camZ);
+                camera.lookAt(state.playerPos.x, state.playerPos.y + (1.8 * s), state.playerPos.z);
+            }
+        }
+
+        // Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Animation Loop
+        let lastTime = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+            updateCameraAndPlayer(dt);
+            updateWeatherParticles(dt);
+            renderer.render(scene, camera);
+        }
+
+        // Boot on Window Load
+        window.onload = async function() {
+            loadSavedState();
+            window.setControlDevice(state.controlDevice || 'pc');
+            window.setCharacterScale(state.characterScale || 1);
+            window.setPlayerSpeed(state.playerSpeed || 11);
+            initCharacterPaintTool();
+            rebuildPropsFromState();
+            renderCharactersList();
+            updateBarrierVisual();
+
+            const savedBuffer = await loadCustomWorldFromDB();
+            if (savedBuffer) loadCustomWorldBuffer(savedBuffer);
+
+            try {
+                const rawSession = localStorage.getItem(STORAGE_KEY_SESSION);
+                if (rawSession) {
+                    const sess = JSON.parse(rawSession);
+                    if (sess?.email) {
+                        enterGameSession(sess.name || 'لاعب', sess.email);
+                    }
+                }
+            } catch (_) {}
+
+            animate();
+        };
+    </script>
+</body>
+</html>
